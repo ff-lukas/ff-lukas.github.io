@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warehouse Rack Diagram Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f3f4f6;
+  --panel-bg: #ffffff;
+  --border: #e5e7eb;
+  --text: #111827;
+  --text-secondary: #6b7280;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --warning: #f59e0b;
+  --success: #10b981;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.header h1 {
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.btn:hover { background: #f9fafb; border-color: #d1d5db; }
+.btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-danger { background: var(--danger); color: white; border-color: var(--danger); }
+.btn-danger:hover { background: var(--danger-hover); }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* Layout */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Left Panel */
+.left-panel {
+  width: 320px;
+  min-width: 320px;
+  background: var(--panel-bg);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.panel-section {
+  border-bottom: 1px solid var(--border);
+  padding: 16px;
+}
+
+.panel-section h3 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font);
+  background: #f9fafb;
+  border: none;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s;
+}
+
+.tab-btn:last-child { border-right: none; }
+.tab-btn.active { background: var(--primary); color: white; }
+.tab-btn:hover:not(.active) { background: #f3f4f6; }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.paste-area {
+  width: 100%;
+  height: 120px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  resize: vertical;
+  color: var(--text);
+}
+
+.paste-area:focus { outline: none; border-color: var(--primary); }
+
+.paste-status {
+  font-size: 11px;
+  margin-top: 6px;
+  color: var(--text-secondary);
+}
+
+.paste-status.error { color: var(--danger); }
+.paste-status.success { color: var(--success); }
+
+.file-upload-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Settings */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.setting-input {
+  width: 80px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: var(--font);
+  text-align: center;
+}
+
+.setting-input:focus { outline: none; border-color: var(--primary); }
+
+input[type="range"] {
+  width: 100px;
+  cursor: pointer;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: #d1d5db;
+  border-radius: 20px;
+  transition: 0.2s;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  bottom: 2px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.toggle input:checked + .toggle-slider { background: var(--primary); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+/* Legend */
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.legend-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0,0,0,0.15);
+  flex-shrink: 0;
+}
+
+/* Diagram Canvas */
+.canvas-area {
+  flex: 1;
+  overflow: auto;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.canvas-inner {
+  display: flex;
+  gap: 32px;
+  align-items: flex-end;
+  min-height: 100%;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  text-align: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.empty-state svg { opacity: 0.4; }
+.empty-state p { font-size: 15px; }
+.empty-state .hint { font-size: 13px; color: #9ca3af; }
+
+/* Rack SVG */
+.rack-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.rack-label {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+/* Warning banner */
+.warnings {
+  padding: 8px 16px;
+  background: #fef3c7;
+  border-bottom: 1px solid #fcd34d;
+  font-size: 12px;
+  color: #92400e;
+  display: none;
+}
+
+.warnings.visible { display: block; }
+.warnings ul { margin: 4px 0 0 16px; }
+
+/* Edit popover */
+.popover-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.3);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.popover-overlay.visible { display: flex; }
+
+.popover {
+  background: var(--panel-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 20px;
+  width: 360px;
+  max-width: 90vw;
+}
+
+.popover h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.popover-field {
+  margin-bottom: 12px;
+}
+
+.popover-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.popover-field input,
+.popover-field select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-family: var(--font);
+}
+
+.popover-field input:focus,
+.popover-field select:focus { outline: none; border-color: var(--primary); }
+
+.popover-field .readonly {
+  background: #f9fafb;
+  color: var(--text-secondary);
+}
+
+.popover-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.popover-actions .btn { flex: 1; justify-content: center; }
+
+/* Export dropdown */
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  min-width: 180px;
+  z-index: 50;
+  display: none;
+  margin-top: 4px;
+}
+
+.dropdown-menu.open { display: block; }
+
+.dropdown-item {
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: var(--font);
+  color: var(--text);
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+}
+
+.dropdown-item:hover { background: #f3f4f6; }
+
+/* Print styles */
+@media print {
+  .header, .left-panel, .warnings, .popover-overlay { display: none !important; }
+  body { overflow: visible; height: auto; background: white; }
+  .main { display: block; overflow: visible; }
+  .canvas-area { overflow: visible; padding: 0; }
+  .canvas-inner {
+    display: block;
+    gap: 0;
+  }
+  @page {
+    size: 8.5in 11in;
+    margin: 0.5in;
+  }
+  .rack-container {
+    page-break-after: always;
+    page-break-inside: avoid;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 7.5in;
+    max-height: 10in;
+    margin: 0 auto;
+    padding: 0;
+  }
+  .rack-container:last-child {
+    page-break-after: auto;
+  }
+  .rack-label {
+    font-size: 22px;
+    margin-bottom: 12px;
+    margin-top: 0;
+  }
+  .rack-container svg {
+    max-width: 7.5in;
+    max-height: 8.5in;
+    width: 100%;
+    height: auto;
+  }
+  .rack-print-legend {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    margin-top: 12px;
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    justify-content: center;
+  }
+  .rack-print-legend .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    margin-bottom: 0;
+  }
+  .rack-print-legend .legend-swatch {
+    width: 14px;
+    height: 14px;
+  }
+  /* Hide the global print legend */
+  .print-legend { display: none !important; }
+}
+
+.print-legend { display: none; }
+.rack-print-legend { display: none; }
+
+/* Tooltip for overflow warning */
+.overflow-warning {
+  cursor: help;
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>Rack Diagram Tool</h1>
+  <div class="header-actions">
+    <button class="btn" id="btnLoadExample">Load Example</button>
+    <button class="btn" id="btnPrint">Print</button>
+    <div class="dropdown">
+      <button class="btn" id="btnExport">Export TSV &#9662;</button>
+      <div class="dropdown-menu" id="exportMenu">
+        <button class="dropdown-item" data-sheet="binSizes">Copy Bin Sizes</button>
+        <button class="dropdown-item" data-sheet="rackConfig">Copy Rack Config</button>
+        <button class="dropdown-item" data-sheet="inventory">Copy Inventory</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Warnings -->
+<div class="warnings" id="warnings"><strong>Warnings:</strong><ul id="warningList"></ul></div>
+
+<!-- Main Layout -->
+<div class="main">
+  <!-- Left Panel -->
+  <div class="left-panel">
+    <!-- Import Section -->
+    <div class="panel-section">
+      <h3>Import Data</h3>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-binsizes">Bin Sizes</button>
+        <button class="tab-btn" data-tab="tab-rackconfig">Rack Config</button>
+        <button class="tab-btn" data-tab="tab-inventory">Inventory</button>
+      </div>
+
+      <div class="tab-content active" id="tab-binsizes">
+        <textarea class="paste-area" id="pasteBinSizes" placeholder="Paste Bin Sizes data here (tab-separated)...&#10;Size	Width_in	Height_in	Depth_in	Color	Label"></textarea>
+        <div class="paste-status" id="statusBinSizes">No data loaded</div>
+      </div>
+
+      <div class="tab-content" id="tab-rackconfig">
+        <textarea class="paste-area" id="pasteRackConfig" placeholder="Paste Rack Config data here (tab-separated)...&#10;Rack	Shelf	Height"></textarea>
+        <div class="paste-status" id="statusRackConfig">No data loaded</div>
+      </div>
+
+      <div class="tab-content" id="tab-inventory">
+        <textarea class="paste-area" id="pasteInventory" placeholder="Paste Inventory data here (tab-separated)...&#10;Rack	Shelf	Position	Stack	Bin_Size	Part_Number	Description	Qty"></textarea>
+        <div class="paste-status" id="statusInventory">No data loaded</div>
+      </div>
+
+      <div class="file-upload-row">
+        <label class="btn" style="cursor:pointer;">
+          Upload .xlsx
+          <input type="file" id="fileUpload" accept=".xlsx,.xls" style="display:none;">
+        </label>
+      </div>
+    </div>
+
+    <!-- Settings Section -->
+    <div class="panel-section">
+      <h3>Settings</h3>
+      <div class="setting-row">
+        <span class="setting-label">Single Height (in)</span>
+        <input type="number" class="setting-input" id="settingSingleHeight" value="8" min="1" max="30" step="0.5">
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Zoom (<span id="zoomValue">20</span> px/in)</span>
+        <input type="range" id="settingZoom" min="5" max="40" value="20">
+      </div>
+      <div class="toggle-row">
+        <span class="setting-label">Show Quantity</span>
+        <label class="toggle"><input type="checkbox" id="settingShowQty" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span class="setting-label">Show Description</span>
+        <label class="toggle"><input type="checkbox" id="settingShowDesc" checked><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Legend Section -->
+    <div class="panel-section">
+      <h3>Legend</h3>
+      <div id="legend">
+        <div style="font-size:13px;color:var(--text-secondary);">Load data to see legend</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div class="canvas-area" id="canvasArea">
+    <div class="canvas-inner" id="canvasInner">
+      <div class="empty-state" id="emptyState">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <line x1="3" y1="9" x2="21" y2="9"/>
+          <line x1="3" y1="15" x2="21" y2="15"/>
+          <line x1="9" y1="3" x2="9" y2="21"/>
+        </svg>
+        <p>No rack data loaded</p>
+        <span class="hint">Paste spreadsheet data, upload an .xlsx file, or click "Load Example"</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Popover -->
+<div class="popover-overlay" id="popoverOverlay">
+  <div class="popover">
+    <h3>Edit Bin</h3>
+    <div class="popover-field">
+      <label>Part Number</label>
+      <input type="text" id="editPartNumber">
+    </div>
+    <div class="popover-field">
+      <label>Description</label>
+      <input type="text" id="editDescription">
+    </div>
+    <div class="popover-field">
+      <label>Quantity</label>
+      <input type="number" id="editQty" min="0">
+    </div>
+    <div class="popover-field">
+      <label>Bin Size</label>
+      <select id="editBinSize"></select>
+    </div>
+    <div class="popover-field">
+      <label>Position</label>
+      <input type="text" id="editPosition" class="readonly" readonly>
+    </div>
+    <div class="popover-actions">
+      <button class="btn btn-danger btn-sm" id="btnDeleteBin">Delete Bin</button>
+      <button class="btn btn-sm" id="btnCancelEdit">Cancel</button>
+      <button class="btn btn-primary btn-sm" id="btnSaveEdit">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA MODEL
+// ============================================================
+const DEFAULT_BIN_SIZES = [
+  { Size: 30, Width_in: 4.13, Height_in: 3.00, Depth_in: 7.38, Color: '#2e7d32', Label: 'X-Small' },
+  { Size: 40, Width_in: 5.50, Height_in: 3.00, Depth_in: 7.38, Color: '#1565c0', Label: 'Small' },
+  { Size: 50, Width_in: 7.38, Height_in: 5.00, Depth_in: 11.75, Color: '#6a1b9a', Label: 'Medium' },
+  { Size: 60, Width_in: 11.00, Height_in: 5.00, Depth_in: 11.75, Color: '#bf360c', Label: 'Large' },
+  { Size: 70, Width_in: 14.75, Height_in: 7.00, Depth_in: 17.38, Color: '#00838f', Label: 'X-Large' },
+];
+
+const DEFAULT_PALETTE = ['#2e7d32','#1565c0','#6a1b9a','#bf360c','#00838f','#e65100','#283593','#4e342e'];
+
+let state = {
+  binSizes: [],
+  rackConfig: [],
+  inventory: [],
+};
+
+function getBinSizeLookup() {
+  const map = {};
+  DEFAULT_BIN_SIZES.forEach(b => map[b.Size] = { ...b });
+  state.binSizes.forEach(b => map[b.Size] = { ...b });
+  // Assign colors from palette if missing
+  let paletteIdx = 0;
+  Object.values(map).forEach(b => {
+    if (!b.Color) {
+      b.Color = DEFAULT_PALETTE[paletteIdx % DEFAULT_PALETTE.length];
+      paletteIdx++;
+    }
+  });
+  return map;
+}
+
+function getSettings() {
+  return {
+    singleHeight: parseFloat(document.getElementById('settingSingleHeight').value) || 8,
+    scale: parseInt(document.getElementById('settingZoom').value) || 20,
+    showQty: document.getElementById('settingShowQty').checked,
+    showDesc: document.getElementById('settingShowDesc').checked,
+  };
+}
+
+function resolveHeight(heightVal, singleHeight) {
+  if (typeof heightVal === 'string') {
+    const h = heightVal.trim().toLowerCase();
+    if (h === 'single') return singleHeight;
+    if (h === 'double') return singleHeight * 2;
+    const numMatch = h.match(/^(\d+\.?\d*)\s*(?:in)?$/);
+    if (numMatch) return parseFloat(numMatch[1]);
+  }
+  if (typeof heightVal === 'number') return heightVal;
+  return singleHeight;
+}
+
+// ============================================================
+// PARSING
+// ============================================================
+function parseTSV(text) {
+  const lines = text.trim().split('\n').map(l => l.split('\t'));
+  if (lines.length < 2) return { headers: [], rows: [] };
+  const headers = lines[0].map(h => h.trim());
+  const rows = lines.slice(1).map(cols => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = (cols[i] || '').trim());
+    return obj;
+  });
+  return { headers, rows };
+}
+
+function parseBinSizes(rows) {
+  const required = ['Size', 'Width_in', 'Height_in'];
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const missing = required.filter(r => !headers.includes(r));
+  if (missing.length) return { error: `Missing columns: ${missing.join(', ')}` };
+
+  const parsed = [];
+  for (const row of rows) {
+    const size = parseInt(row.Size);
+    const w = parseFloat(row.Width_in);
+    const h = parseFloat(row.Height_in);
+    if (isNaN(size)) return { error: `Non-numeric Size value: "${row.Size}"` };
+    if (isNaN(w)) return { error: `Non-numeric Width_in value: "${row.Width_in}"` };
+    if (isNaN(h)) return { error: `Non-numeric Height_in value: "${row.Height_in}"` };
+    parsed.push({
+      Size: size,
+      Width_in: w,
+      Height_in: h,
+      Depth_in: parseFloat(row.Depth_in) || 0,
+      Color: row.Color || '',
+      Label: row.Label || '',
+    });
+  }
+  return { data: parsed };
+}
+
+function parseRackConfig(rows) {
+  const required = ['Rack', 'Shelf', 'Height'];
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const missing = required.filter(r => !headers.includes(r));
+  if (missing.length) return { error: `Missing columns: ${missing.join(', ')}` };
+
+  const parsed = [];
+  for (const row of rows) {
+    const shelf = parseInt(row.Shelf);
+    if (isNaN(shelf)) return { error: `Non-numeric Shelf value: "${row.Shelf}"` };
+    parsed.push({
+      Rack: row.Rack,
+      Shelf: shelf,
+      Height: row.Height,
+    });
+  }
+  return { data: parsed };
+}
+
+function parseInventory(rows) {
+  const required = ['Rack', 'Shelf', 'Position', 'Stack', 'Bin_Size', 'Part_Number', 'Description'];
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const missing = required.filter(r => !headers.includes(r));
+  if (missing.length) return { error: `Missing columns: ${missing.join(', ')}` };
+
+  const parsed = [];
+  const seen = new Set();
+  const duplicates = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const shelf = parseInt(row.Shelf);
+    const pos = parseInt(row.Position);
+    const stack = parseInt(row.Stack);
+    const binSize = parseInt(row.Bin_Size);
+
+    if (isNaN(shelf)) return { error: `Row ${i + 2}: Non-numeric Shelf value: "${row.Shelf}"` };
+    if (isNaN(pos)) return { error: `Row ${i + 2}: Non-numeric Position value: "${row.Position}"` };
+    if (isNaN(stack)) return { error: `Row ${i + 2}: Non-numeric Stack value: "${row.Stack}"` };
+    if (isNaN(binSize)) return { error: `Row ${i + 2}: Non-numeric Bin_Size value: "${row.Bin_Size}"` };
+
+    const key = `${row.Rack}|${shelf}|${pos}|${stack}`;
+    if (seen.has(key)) {
+      duplicates.push(`Row ${i + 2}: Duplicate (${row.Rack}, Shelf ${shelf}, Pos ${pos}, Stack ${stack})`);
+    }
+    seen.add(key);
+
+    const qty = row.Qty !== undefined && row.Qty !== '' ? parseInt(row.Qty) : null;
+    if (row.Qty !== undefined && row.Qty !== '' && isNaN(qty)) {
+      return { error: `Row ${i + 2}: Non-numeric Qty value: "${row.Qty}"` };
+    }
+
+    parsed.push({
+      Rack: row.Rack,
+      Shelf: shelf,
+      Position: pos,
+      Stack: stack,
+      Bin_Size: binSize,
+      Part_Number: row.Part_Number,
+      Description: row.Description,
+      Qty: qty,
+    });
+  }
+
+  if (duplicates.length) return { error: `Duplicate entries found:\n${duplicates.join('\n')}` };
+
+  return { data: parsed };
+}
+
+// ============================================================
+// EXAMPLE DATA
+// ============================================================
+const EXAMPLE_BIN_SIZES = [
+  { Size: 30, Width_in: 4.13, Height_in: 3.00, Depth_in: 7.38, Color: '#2e7d32', Label: 'X-Small' },
+  { Size: 40, Width_in: 5.50, Height_in: 3.00, Depth_in: 7.38, Color: '#1565c0', Label: 'Small' },
+  { Size: 50, Width_in: 7.38, Height_in: 5.00, Depth_in: 11.75, Color: '#6a1b9a', Label: 'Medium' },
+  { Size: 60, Width_in: 11.00, Height_in: 5.00, Depth_in: 11.75, Color: '#bf360c', Label: 'Large' },
+  { Size: 70, Width_in: 14.75, Height_in: 7.00, Depth_in: 17.38, Color: '#00838f', Label: 'X-Large' },
+];
+
+const EXAMPLE_RACK_CONFIG = [
+  { Rack: 'A', Shelf: 1, Height: 'single' },
+  { Rack: 'A', Shelf: 2, Height: 'double' },
+  { Rack: 'A', Shelf: 3, Height: 'single' },
+  { Rack: 'A', Shelf: 4, Height: '10in' },
+  { Rack: 'B', Shelf: 1, Height: 'single' },
+  { Rack: 'B', Shelf: 2, Height: 'single' },
+  { Rack: 'B', Shelf: 3, Height: 'double' },
+];
+
+const EXAMPLE_INVENTORY = [
+  { Rack:'A', Shelf:1, Position:1, Stack:1, Bin_Size:50, Part_Number:'410-01241', Description:'Enclosure Controller Front', Qty:25 },
+  { Rack:'A', Shelf:1, Position:2, Stack:1, Bin_Size:30, Part_Number:'430-00427', Description:'Button Bank Left', Qty:100 },
+  { Rack:'A', Shelf:1, Position:2, Stack:2, Bin_Size:30, Part_Number:'430-00426', Description:'Button Bank Right', Qty:80 },
+  { Rack:'A', Shelf:1, Position:3, Stack:1, Bin_Size:40, Part_Number:'210-00784', Description:'Lens Cap Assembly', Qty:42 },
+  { Rack:'A', Shelf:2, Position:1, Stack:1, Bin_Size:70, Part_Number:'870-00893', Description:'Assembly Cover Kill Switch', Qty:5 },
+  { Rack:'A', Shelf:2, Position:2, Stack:1, Bin_Size:60, Part_Number:'840-00296', Description:'Controller Button PCBA', Qty:10 },
+  { Rack:'A', Shelf:2, Position:2, Stack:2, Bin_Size:60, Part_Number:'840-00297', Description:'Controller LED PCBA', Qty:15 },
+  { Rack:'A', Shelf:3, Position:1, Stack:1, Bin_Size:40, Part_Number:'310-05512', Description:'Harness USB-C 300mm', Qty:200 },
+  { Rack:'A', Shelf:3, Position:2, Stack:1, Bin_Size:40, Part_Number:'310-05513', Description:'Harness USB-C 500mm', Qty:150 },
+  { Rack:'A', Shelf:3, Position:3, Stack:1, Bin_Size:30, Part_Number:'120-00089', Description:'Screw M3x8 SS', Qty:500 },
+  { Rack:'A', Shelf:3, Position:3, Stack:2, Bin_Size:30, Part_Number:'120-00090', Description:'Screw M3x12 SS', Qty:500 },
+  { Rack:'A', Shelf:4, Position:1, Stack:1, Bin_Size:50, Part_Number:'610-03321', Description:'Motor Gimbal Yaw', Qty:8 },
+  { Rack:'A', Shelf:4, Position:2, Stack:1, Bin_Size:50, Part_Number:'610-03322', Description:'Motor Gimbal Roll', Qty:12 },
+  { Rack:'B', Shelf:1, Position:1, Stack:1, Bin_Size:60, Part_Number:'740-00561', Description:'Battery Pack 6S 1300', Qty:18 },
+  { Rack:'B', Shelf:1, Position:2, Stack:1, Bin_Size:40, Part_Number:'520-04419', Description:'Antenna GPS Patch', Qty:35 },
+  { Rack:'B', Shelf:1, Position:2, Stack:2, Bin_Size:40, Part_Number:'520-04420', Description:'Antenna RC 900MHz', Qty:30 },
+  { Rack:'B', Shelf:2, Position:1, Stack:1, Bin_Size:30, Part_Number:'120-00112', Description:'Nut M3 Nyloc SS', Qty:1000 },
+  { Rack:'B', Shelf:2, Position:1, Stack:2, Bin_Size:30, Part_Number:'120-00113', Description:'Washer M3 SS', Qty:800 },
+  { Rack:'B', Shelf:2, Position:2, Stack:1, Bin_Size:50, Part_Number:'410-01255', Description:'Enclosure IMU Mount', Qty:22 },
+  { Rack:'B', Shelf:3, Position:1, Stack:1, Bin_Size:70, Part_Number:'870-01002', Description:'Landing Gear Assy Left', Qty:4 },
+  { Rack:'B', Shelf:3, Position:2, Stack:1, Bin_Size:50, Part_Number:'650-00887', Description:'ESC 40A BLHeli', Qty:16 },
+  { Rack:'B', Shelf:3, Position:2, Stack:2, Bin_Size:50, Part_Number:'650-00888', Description:'ESC 50A BLHeli', Qty:10 },
+];
+
+// ============================================================
+// RENDERING
+// ============================================================
+const _emptyState = document.getElementById('emptyState');
+
+function render() {
+  const canvas = document.getElementById('canvasInner');
+
+  // Detach empty state before clearing so it survives innerHTML = ''
+  if (_emptyState.parentNode) _emptyState.parentNode.removeChild(_emptyState);
+
+  canvas.innerHTML = '';
+
+  if (state.inventory.length === 0) {
+    canvas.appendChild(_emptyState);
+    _emptyState.style.display = '';
+    updateLegend();
+    return;
+  }
+
+  _emptyState.style.display = 'none';
+
+  const settings = getSettings();
+  const binLookup = getBinSizeLookup();
+  const warnings = [];
+
+  // Group inventory by rack
+  const racks = {};
+  state.inventory.forEach(item => {
+    if (!racks[item.Rack]) racks[item.Rack] = [];
+    racks[item.Rack].push(item);
+  });
+
+  // Build rack config lookup
+  const rackConfigMap = {};
+  state.rackConfig.forEach(rc => {
+    if (!rackConfigMap[rc.Rack]) rackConfigMap[rc.Rack] = {};
+    rackConfigMap[rc.Rack][rc.Shelf] = rc.Height;
+  });
+
+  // Check for missing racks/shelves in config
+  Object.keys(racks).forEach(rackName => {
+    if (!rackConfigMap[rackName]) {
+      warnings.push(`Rack "${rackName}" in inventory but not in Rack Config — using default single height`);
+      rackConfigMap[rackName] = {};
+    }
+    racks[rackName].forEach(item => {
+      if (rackConfigMap[rackName][item.Shelf] === undefined) {
+        warnings.push(`Shelf ${item.Shelf} of Rack "${rackName}" not in Rack Config — using default single height`);
+        rackConfigMap[rackName][item.Shelf] = 'single';
+      }
+    });
+  });
+
+  // Check for unknown bin sizes
+  state.inventory.forEach(item => {
+    if (!binLookup[item.Bin_Size]) {
+      warnings.push(`Bin size ${item.Bin_Size} (Part ${item.Part_Number}) not found in Bin Sizes`);
+    }
+  });
+
+  showWarnings(warnings);
+
+  const rackPadding = 12;
+  const shelfLineHeight = 4;
+
+  // Render each rack
+  const rackNames = Object.keys(racks).sort();
+  rackNames.forEach(rackName => {
+    const rackItems = racks[rackName];
+
+    // Get all shelves for this rack (from config + inventory)
+    const shelfNums = new Set();
+    if (rackConfigMap[rackName]) {
+      Object.keys(rackConfigMap[rackName]).forEach(s => shelfNums.add(parseInt(s)));
+    }
+    rackItems.forEach(item => shelfNums.add(item.Shelf));
+    const shelves = Array.from(shelfNums).sort((a, b) => a - b);
+
+    // Group items by shelf
+    const shelfItems = {};
+    rackItems.forEach(item => {
+      if (!shelfItems[item.Shelf]) shelfItems[item.Shelf] = [];
+      shelfItems[item.Shelf].push(item);
+    });
+
+    // Calculate shelf dimensions
+    const shelfData = shelves.map(shelfNum => {
+      const heightVal = rackConfigMap[rackName]?.[shelfNum] || 'single';
+      const heightIn = resolveHeight(heightVal, settings.singleHeight);
+      const heightPx = heightIn * settings.scale;
+      const items = shelfItems[shelfNum] || [];
+
+      // Group by position
+      const positions = {};
+      items.forEach(item => {
+        if (!positions[item.Position]) positions[item.Position] = [];
+        positions[item.Position].push(item);
+      });
+
+      // Sort stacks within each position
+      Object.values(positions).forEach(arr => arr.sort((a, b) => a.Stack - b.Stack));
+
+      // Calculate width for each position (widest bin)
+      let totalWidth = 0;
+      const posNums = Object.keys(positions).map(Number).sort((a, b) => a - b);
+      const posWidths = {};
+      posNums.forEach(posNum => {
+        let maxW = 0;
+        positions[posNum].forEach(item => {
+          const bs = binLookup[item.Bin_Size];
+          const w = bs ? bs.Width_in * settings.scale : 4 * settings.scale;
+          if (w > maxW) maxW = w;
+        });
+        posWidths[posNum] = maxW;
+        totalWidth += maxW;
+      });
+
+      // Check for overflow
+      const posOverflow = {};
+      posNums.forEach(posNum => {
+        let stackHeight = 0;
+        positions[posNum].forEach(item => {
+          const bs = binLookup[item.Bin_Size];
+          stackHeight += bs ? bs.Height_in * settings.scale : 3 * settings.scale;
+        });
+        if (stackHeight > heightPx) posOverflow[posNum] = true;
+      });
+
+      return {
+        shelfNum,
+        heightIn,
+        heightPx,
+        items,
+        positions,
+        posNums,
+        posWidths,
+        posOverflow,
+        totalWidth,
+      };
+    });
+
+    const maxShelfWidth = Math.max(...shelfData.map(s => s.totalWidth), 100);
+    const rackWidth = maxShelfWidth + rackPadding * 2;
+    const totalRackHeight = shelfData.reduce((sum, s) => sum + s.heightPx + shelfLineHeight, 0) + rackPadding;
+
+    // Create rack container
+    const container = document.createElement('div');
+    container.className = 'rack-container';
+
+    const label = document.createElement('div');
+    label.className = 'rack-label';
+    label.textContent = `Rack ${rackName}`;
+    container.appendChild(label);
+
+    // Create SVG
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', rackWidth);
+    svg.setAttribute('height', totalRackHeight);
+    svg.style.display = 'block';
+
+    // Rack background
+    const bg = document.createElementNS(svgNS, 'rect');
+    bg.setAttribute('x', 0);
+    bg.setAttribute('y', 0);
+    bg.setAttribute('width', rackWidth);
+    bg.setAttribute('height', totalRackHeight);
+    bg.setAttribute('fill', '#f8fafc');
+    bg.setAttribute('stroke', '#64748b');
+    bg.setAttribute('stroke-width', '2');
+    bg.setAttribute('rx', '4');
+    svg.appendChild(bg);
+
+    // Uprights
+    const leftUpright = document.createElementNS(svgNS, 'line');
+    leftUpright.setAttribute('x1', 0); leftUpright.setAttribute('y1', 0);
+    leftUpright.setAttribute('x2', 0); leftUpright.setAttribute('y2', totalRackHeight);
+    leftUpright.setAttribute('stroke', '#64748b'); leftUpright.setAttribute('stroke-width', '3');
+    svg.appendChild(leftUpright);
+
+    const rightUpright = document.createElementNS(svgNS, 'line');
+    rightUpright.setAttribute('x1', rackWidth); rightUpright.setAttribute('y1', 0);
+    rightUpright.setAttribute('x2', rackWidth); rightUpright.setAttribute('y2', totalRackHeight);
+    rightUpright.setAttribute('stroke', '#64748b'); rightUpright.setAttribute('stroke-width', '3');
+    svg.appendChild(rightUpright);
+
+    // Draw shelves from bottom to top
+    // SVG y=0 is top, so we render top shelf first in SVG coordinates
+    let yOffset = 0; // starts from SVG top
+
+    // Reverse the order: draw top shelf first (at y=0), bottom shelf last
+    const shelvesReversed = [...shelfData].reverse();
+
+    shelvesReversed.forEach((shelf, idx) => {
+      const shelfY = yOffset;
+      const shelfBottom = shelfY + shelf.heightPx;
+
+      // Shelf surface line (at the bottom of this interval = top of shelf below)
+      const shelfLine = document.createElementNS(svgNS, 'line');
+      shelfLine.setAttribute('x1', 0);
+      shelfLine.setAttribute('y1', shelfBottom);
+      shelfLine.setAttribute('x2', rackWidth);
+      shelfLine.setAttribute('y2', shelfBottom);
+      shelfLine.setAttribute('stroke', '#94a3b8');
+      shelfLine.setAttribute('stroke-width', '3');
+      svg.appendChild(shelfLine);
+
+      // Shelf number label
+      const shelfLabel = document.createElementNS(svgNS, 'text');
+      shelfLabel.setAttribute('x', rackWidth + 4);
+      shelfLabel.setAttribute('y', shelfBottom - shelf.heightPx / 2 + 4);
+      shelfLabel.setAttribute('font-size', '10');
+      shelfLabel.setAttribute('fill', '#94a3b8');
+      shelfLabel.setAttribute('font-family', 'Inter, sans-serif');
+      shelfLabel.textContent = `S${shelf.shelfNum}`;
+
+      // Render bins in this shelf
+      let xPos = rackPadding;
+
+      shelf.posNums.forEach(posNum => {
+        const binStack = shelf.positions[posNum];
+        const posWidth = shelf.posWidths[posNum];
+
+        // Overflow warning
+        if (shelf.posOverflow[posNum]) {
+          const warnRect = document.createElementNS(svgNS, 'rect');
+          warnRect.setAttribute('x', xPos - 1);
+          warnRect.setAttribute('y', shelfY);
+          warnRect.setAttribute('width', posWidth + 2);
+          warnRect.setAttribute('height', shelf.heightPx);
+          warnRect.setAttribute('fill', 'none');
+          warnRect.setAttribute('stroke', '#dc2626');
+          warnRect.setAttribute('stroke-width', '2');
+          warnRect.setAttribute('stroke-dasharray', '4,2');
+          warnRect.setAttribute('rx', '2');
+          warnRect.classList.add('overflow-warning');
+          svg.appendChild(warnRect);
+
+          // Overflow icon
+          const warnText = document.createElementNS(svgNS, 'text');
+          warnText.setAttribute('x', xPos + posWidth - 2);
+          warnText.setAttribute('y', shelfY + 12);
+          warnText.setAttribute('font-size', '11');
+          warnText.setAttribute('fill', '#dc2626');
+          warnText.setAttribute('font-weight', 'bold');
+          warnText.setAttribute('text-anchor', 'end');
+          warnText.setAttribute('font-family', 'Inter, sans-serif');
+          warnText.textContent = '⚠';
+          svg.appendChild(warnText);
+        }
+
+        // Stack bins bottom to top (bottom = near shelfBottom)
+        let binY = shelfBottom;
+
+        binStack.forEach(item => {
+          const bs = binLookup[item.Bin_Size];
+          const binW = bs ? bs.Width_in * settings.scale : 4 * settings.scale;
+          const binH = bs ? bs.Height_in * settings.scale : 3 * settings.scale;
+          const fillColor = bs ? bs.Color : '#9e9e9e';
+
+          binY -= binH;
+
+          // Bin rectangle
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', xPos);
+          rect.setAttribute('y', binY);
+          rect.setAttribute('width', binW);
+          rect.setAttribute('height', binH);
+          rect.setAttribute('fill', fillColor);
+          rect.setAttribute('stroke', darkenColor(fillColor, 0.3));
+          rect.setAttribute('stroke-width', '1.5');
+          rect.setAttribute('rx', '3');
+          rect.style.cursor = 'pointer';
+          rect.addEventListener('click', () => openEditPopover(item));
+          svg.appendChild(rect);
+
+          // Bin content group
+          const g = document.createElementNS(svgNS, 'g');
+          g.style.cursor = 'pointer';
+          g.style.pointerEvents = 'none';
+
+          // --- Text layout: stack part number, description lines, qty vertically ---
+          const padX = 3;
+          const usableW = binW - padX * 2;
+          const partLabel = bs ? item.Part_Number : '? ' + item.Part_Number;
+          const partFontSize = Math.max(8, Math.min(11, usableW / partLabel.length * 1.4, binH * 0.3));
+
+          // Determine which lines to show and their sizes
+          const showDesc = settings.showDesc && item.Description;
+          const showQty = settings.showQty && item.Qty !== null && item.Qty !== undefined;
+          const descFontSize = Math.max(7, Math.min(9, partFontSize * 0.75));
+          const qtyFontSize = Math.max(7, Math.min(9, partFontSize * 0.7));
+
+          // Wrap description into lines that fit the bin width
+          let descLines = [];
+          if (showDesc) {
+            const charW = descFontSize * 0.55;
+            const maxChars = Math.max(3, Math.floor(usableW / charW));
+            const words = item.Description.split(/\s+/);
+            let line = '';
+            for (const word of words) {
+              const test = line ? line + ' ' + word : word;
+              if (test.length > maxChars && line) {
+                descLines.push(line);
+                line = word;
+              } else {
+                line = test;
+              }
+            }
+            if (line) descLines.push(line);
+            // Cap at a reasonable number of lines based on available space
+            const maxLines = Math.max(1, Math.floor((binH * 0.45) / (descFontSize * 1.2)));
+            if (descLines.length > maxLines) {
+              descLines = descLines.slice(0, maxLines);
+              descLines[maxLines - 1] = descLines[maxLines - 1].replace(/\s?\S*$/, '…');
+            }
+          }
+
+          // Calculate total text block height and center it vertically
+          const lineGap = 1.2;
+          let blockH = partFontSize; // part number line
+          if (showDesc) blockH += descLines.length * descFontSize * lineGap + 2;
+          if (showQty) blockH += qtyFontSize * lineGap + 1;
+
+          let curY = binY + (binH - blockH) / 2 + partFontSize * 0.85;
+
+          // Part number
+          const partText = document.createElementNS(svgNS, 'text');
+          partText.setAttribute('x', xPos + binW / 2);
+          partText.setAttribute('y', curY);
+          partText.setAttribute('text-anchor', 'middle');
+          partText.setAttribute('font-size', partFontSize);
+          partText.setAttribute('font-weight', '600');
+          partText.setAttribute('fill', 'white');
+          partText.setAttribute('font-family', 'Inter, sans-serif');
+          partText.textContent = partLabel;
+          g.appendChild(partText);
+          curY += 2;
+
+          // Description (wrapped lines)
+          if (showDesc) {
+            descLines.forEach(line => {
+              curY += descFontSize * lineGap;
+              const descText = document.createElementNS(svgNS, 'text');
+              descText.setAttribute('x', xPos + binW / 2);
+              descText.setAttribute('y', curY);
+              descText.setAttribute('text-anchor', 'middle');
+              descText.setAttribute('font-size', descFontSize);
+              descText.setAttribute('fill', 'rgba(255,255,255,0.85)');
+              descText.setAttribute('font-family', 'Inter, sans-serif');
+              descText.textContent = line;
+              g.appendChild(descText);
+            });
+          }
+
+          // Quantity
+          if (showQty) {
+            curY += qtyFontSize * lineGap + 1;
+            const qtyText = document.createElementNS(svgNS, 'text');
+            qtyText.setAttribute('x', xPos + binW / 2);
+            qtyText.setAttribute('y', curY);
+            qtyText.setAttribute('text-anchor', 'middle');
+            qtyText.setAttribute('font-size', qtyFontSize);
+            qtyText.setAttribute('fill', 'rgba(255,255,255,0.7)');
+            qtyText.setAttribute('font-family', 'Inter, sans-serif');
+            qtyText.textContent = `Qty ${item.Qty}`;
+            g.appendChild(qtyText);
+          }
+
+          svg.appendChild(g);
+        });
+
+        xPos += posWidth;
+      });
+
+      yOffset = shelfBottom + shelfLineHeight;
+    });
+
+    // Adjust SVG to include shelf labels
+    const svgTotalWidth = rackWidth + 24;
+    svg.setAttribute('width', svgTotalWidth);
+
+    // Add shelf labels after all shelves
+    shelvesReversed.forEach((shelf, idx) => {
+      let cumY = 0;
+      for (let i = 0; i < idx; i++) {
+        cumY += shelvesReversed[i].heightPx + shelfLineHeight;
+      }
+      const shelfLabel = document.createElementNS(svgNS, 'text');
+      shelfLabel.setAttribute('x', rackWidth + 6);
+      shelfLabel.setAttribute('y', cumY + shelf.heightPx / 2 + 4);
+      shelfLabel.setAttribute('font-size', '10');
+      shelfLabel.setAttribute('fill', '#94a3b8');
+      shelfLabel.setAttribute('font-family', 'Inter, sans-serif');
+      shelfLabel.textContent = `S${shelf.shelfNum}`;
+      svg.appendChild(shelfLabel);
+    });
+
+    // Set viewBox so SVG scales properly in print
+    svg.setAttribute('viewBox', `0 0 ${svgTotalWidth} ${totalRackHeight}`);
+
+    container.appendChild(svg);
+
+    // Per-rack print legend
+    const rackPrintLegend = document.createElement('div');
+    rackPrintLegend.className = 'rack-print-legend';
+    const rackBinSizes = new Set(rackItems.map(i => i.Bin_Size));
+    Array.from(rackBinSizes).sort((a, b) => a - b).forEach(size => {
+      const bs = binLookup[size];
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      const swatch = document.createElement('div');
+      swatch.className = 'legend-swatch';
+      swatch.style.background = bs ? bs.Color : '#9e9e9e';
+      const text = document.createElement('span');
+      text.textContent = bs ? `Size ${size}${bs.Label ? ' — ' + bs.Label : ''}` : `Size ${size}`;
+      item.appendChild(swatch);
+      item.appendChild(text);
+      rackPrintLegend.appendChild(item);
+    });
+    container.appendChild(rackPrintLegend);
+
+    canvas.appendChild(container);
+  });
+
+  updateLegend();
+}
+
+function darkenColor(hex, amount) {
+  hex = hex.replace('#', '');
+  const r = Math.max(0, Math.round(parseInt(hex.substring(0, 2), 16) * (1 - amount)));
+  const g = Math.max(0, Math.round(parseInt(hex.substring(2, 4), 16) * (1 - amount)));
+  const b = Math.max(0, Math.round(parseInt(hex.substring(4, 6), 16) * (1 - amount)));
+  return `rgb(${r},${g},${b})`;
+}
+
+function updateLegend() {
+  const legendEl = document.getElementById('legend');
+  const binLookup = getBinSizeLookup();
+
+  // Find sizes actually used
+  const usedSizes = new Set(state.inventory.map(i => i.Bin_Size));
+
+  if (usedSizes.size === 0) {
+    legendEl.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);">Load data to see legend</div>';
+    return;
+  }
+
+  legendEl.innerHTML = '';
+  const sortedSizes = Array.from(usedSizes).sort((a, b) => a - b);
+
+  sortedSizes.forEach(size => {
+    const bs = binLookup[size];
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+
+    const swatch = document.createElement('div');
+    swatch.className = 'legend-swatch';
+    swatch.style.background = bs ? bs.Color : '#9e9e9e';
+
+    const text = document.createElement('span');
+    text.textContent = bs
+      ? `Size ${size}${bs.Label ? ' — ' + bs.Label : ''}`
+      : `Size ${size} (unknown)`;
+
+    item.appendChild(swatch);
+    item.appendChild(text);
+    legendEl.appendChild(item);
+  });
+}
+
+function showWarnings(warnings) {
+  const el = document.getElementById('warnings');
+  const list = document.getElementById('warningList');
+  if (warnings.length === 0) {
+    el.classList.remove('visible');
+    return;
+  }
+  list.innerHTML = '';
+  // Deduplicate
+  const unique = [...new Set(warnings)];
+  unique.forEach(w => {
+    const li = document.createElement('li');
+    li.textContent = w;
+    list.appendChild(li);
+  });
+  el.classList.add('visible');
+}
+
+// ============================================================
+// EDIT POPOVER
+// ============================================================
+let editingItem = null;
+
+function openEditPopover(item) {
+  editingItem = item;
+  document.getElementById('editPartNumber').value = item.Part_Number;
+  document.getElementById('editDescription').value = item.Description;
+  document.getElementById('editQty').value = item.Qty !== null ? item.Qty : '';
+  document.getElementById('editPosition').value = `Rack ${item.Rack}, Shelf ${item.Shelf}, Pos ${item.Position}, Stack ${item.Stack}`;
+
+  // Populate bin size dropdown
+  const select = document.getElementById('editBinSize');
+  select.innerHTML = '';
+  const binLookup = getBinSizeLookup();
+  const sizes = Object.keys(binLookup).map(Number).sort((a, b) => a - b);
+  sizes.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s;
+    opt.textContent = `${s}${binLookup[s].Label ? ' — ' + binLookup[s].Label : ''}`;
+    if (s === item.Bin_Size) opt.selected = true;
+    select.appendChild(opt);
+  });
+
+  document.getElementById('popoverOverlay').classList.add('visible');
+}
+
+function closeEditPopover() {
+  editingItem = null;
+  document.getElementById('popoverOverlay').classList.remove('visible');
+}
+
+document.getElementById('btnSaveEdit').addEventListener('click', () => {
+  if (!editingItem) return;
+  editingItem.Part_Number = document.getElementById('editPartNumber').value;
+  editingItem.Description = document.getElementById('editDescription').value;
+  const qtyVal = document.getElementById('editQty').value;
+  editingItem.Qty = qtyVal !== '' ? parseInt(qtyVal) : null;
+  editingItem.Bin_Size = parseInt(document.getElementById('editBinSize').value);
+  closeEditPopover();
+  render();
+});
+
+document.getElementById('btnDeleteBin').addEventListener('click', () => {
+  if (!editingItem) return;
+  const idx = state.inventory.indexOf(editingItem);
+  if (idx !== -1) state.inventory.splice(idx, 1);
+  closeEditPopover();
+  render();
+});
+
+document.getElementById('btnCancelEdit').addEventListener('click', closeEditPopover);
+document.getElementById('popoverOverlay').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('popoverOverlay')) closeEditPopover();
+});
+
+// ============================================================
+// INPUT HANDLING
+// ============================================================
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Paste handlers
+function setupPasteHandler(textareaId, statusId, parseType) {
+  const textarea = document.getElementById(textareaId);
+  const status = document.getElementById(statusId);
+
+  textarea.addEventListener('paste', (e) => {
+    setTimeout(() => {
+      const text = textarea.value;
+      if (!text.trim()) {
+        status.textContent = 'No data pasted';
+        status.className = 'paste-status';
+        return;
+      }
+      const { headers, rows } = parseTSV(text);
+      if (rows.length === 0) {
+        status.textContent = 'No data rows found';
+        status.className = 'paste-status error';
+        return;
+      }
+
+      let result;
+      if (parseType === 'binSizes') result = parseBinSizes(rows);
+      else if (parseType === 'rackConfig') result = parseRackConfig(rows);
+      else result = parseInventory(rows);
+
+      if (result.error) {
+        status.textContent = result.error;
+        status.className = 'paste-status error';
+        return;
+      }
+
+      state[parseType] = result.data;
+      status.textContent = `${result.data.length} rows loaded`;
+      status.className = 'paste-status success';
+      render();
+    }, 10);
+  });
+
+  // Also handle manual typing/change
+  textarea.addEventListener('input', () => {
+    const text = textarea.value;
+    if (!text.trim()) {
+      status.textContent = 'No data loaded';
+      status.className = 'paste-status';
+      if (parseType === 'binSizes') state.binSizes = [];
+      else if (parseType === 'rackConfig') state.rackConfig = [];
+      else state.inventory = [];
+      render();
+      return;
+    }
+  });
+}
+
+setupPasteHandler('pasteBinSizes', 'statusBinSizes', 'binSizes');
+setupPasteHandler('pasteRackConfig', 'statusRackConfig', 'rackConfig');
+setupPasteHandler('pasteInventory', 'statusInventory', 'inventory');
+
+// File upload
+document.getElementById('fileUpload').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const data = new Uint8Array(evt.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+
+      const requiredSheets = ['Bin Sizes', 'Rack Config', 'Inventory'];
+      const missing = requiredSheets.filter(s => !workbook.SheetNames.includes(s));
+      if (missing.length) {
+        showWarnings([`Missing sheets in uploaded file: ${missing.join(', ')}`]);
+
+        // Try to load what we can
+        const sheetMap = {
+          'Bin Sizes': { key: 'binSizes', parse: parseBinSizes, statusId: 'statusBinSizes', textareaId: 'pasteBinSizes' },
+          'Rack Config': { key: 'rackConfig', parse: parseRackConfig, statusId: 'statusRackConfig', textareaId: 'pasteRackConfig' },
+          'Inventory': { key: 'inventory', parse: parseInventory, statusId: 'statusInventory', textareaId: 'pasteInventory' },
+        };
+
+        requiredSheets.forEach(sheetName => {
+          const cfg = sheetMap[sheetName];
+          if (workbook.SheetNames.includes(sheetName)) {
+            loadSheetFromWorkbook(workbook, sheetName, cfg);
+          }
+        });
+
+        render();
+        return;
+      }
+
+      // Load all sheets
+      const sheetMap = {
+        'Bin Sizes': { key: 'binSizes', parse: parseBinSizes, statusId: 'statusBinSizes', textareaId: 'pasteBinSizes' },
+        'Rack Config': { key: 'rackConfig', parse: parseRackConfig, statusId: 'statusRackConfig', textareaId: 'pasteRackConfig' },
+        'Inventory': { key: 'inventory', parse: parseInventory, statusId: 'statusInventory', textareaId: 'pasteInventory' },
+      };
+
+      let hasError = false;
+      requiredSheets.forEach(sheetName => {
+        const cfg = sheetMap[sheetName];
+        const ok = loadSheetFromWorkbook(workbook, sheetName, cfg);
+        if (!ok) hasError = true;
+      });
+
+      if (!hasError) render();
+
+    } catch (err) {
+      showWarnings([`Error reading file: ${err.message}`]);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = ''; // Reset so same file can be re-uploaded
+});
+
+function loadSheetFromWorkbook(workbook, sheetName, cfg) {
+  const sheet = workbook.Sheets[sheetName];
+  const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+  // Convert all values to strings for consistent parsing
+  const rows = json.map(row => {
+    const obj = {};
+    Object.keys(row).forEach(k => obj[k] = String(row[k]));
+    return obj;
+  });
+
+  const result = cfg.parse(rows);
+  const status = document.getElementById(cfg.statusId);
+
+  if (result.error) {
+    status.textContent = result.error;
+    status.className = 'paste-status error';
+    return false;
+  }
+
+  state[cfg.key] = result.data;
+  status.textContent = `${result.data.length} rows loaded`;
+  status.className = 'paste-status success';
+
+  // Fill textarea with TSV representation
+  const textarea = document.getElementById(cfg.textareaId);
+  textarea.value = rowsToTSV(result.data);
+
+  return true;
+}
+
+function rowsToTSV(rows) {
+  if (rows.length === 0) return '';
+  const headers = Object.keys(rows[0]);
+  const lines = [headers.join('\t')];
+  rows.forEach(row => {
+    lines.push(headers.map(h => row[h] ?? '').join('\t'));
+  });
+  return lines.join('\n');
+}
+
+// Load Example
+document.getElementById('btnLoadExample').addEventListener('click', () => {
+  state.binSizes = JSON.parse(JSON.stringify(EXAMPLE_BIN_SIZES));
+  state.rackConfig = JSON.parse(JSON.stringify(EXAMPLE_RACK_CONFIG));
+  state.inventory = JSON.parse(JSON.stringify(EXAMPLE_INVENTORY));
+
+  // Fill textareas
+  document.getElementById('pasteBinSizes').value = rowsToTSV(state.binSizes);
+  document.getElementById('pasteRackConfig').value = rowsToTSV(state.rackConfig);
+  document.getElementById('pasteInventory').value = rowsToTSV(state.inventory);
+
+  // Update statuses
+  document.getElementById('statusBinSizes').textContent = `${state.binSizes.length} rows loaded`;
+  document.getElementById('statusBinSizes').className = 'paste-status success';
+  document.getElementById('statusRackConfig').textContent = `${state.rackConfig.length} rows loaded`;
+  document.getElementById('statusRackConfig').className = 'paste-status success';
+  document.getElementById('statusInventory').textContent = `${state.inventory.length} rows loaded`;
+  document.getElementById('statusInventory').className = 'paste-status success';
+
+  render();
+});
+
+// ============================================================
+// SETTINGS
+// ============================================================
+document.getElementById('settingSingleHeight').addEventListener('input', () => render());
+document.getElementById('settingZoom').addEventListener('input', (e) => {
+  document.getElementById('zoomValue').textContent = e.target.value;
+  render();
+});
+document.getElementById('settingShowQty').addEventListener('change', () => render());
+document.getElementById('settingShowDesc').addEventListener('change', () => render());
+
+// ============================================================
+// EXPORT
+// ============================================================
+document.getElementById('btnExport').addEventListener('click', (e) => {
+  e.stopPropagation();
+  document.getElementById('exportMenu').classList.toggle('open');
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.dropdown')) {
+    document.getElementById('exportMenu').classList.remove('open');
+  }
+});
+
+document.querySelectorAll('.dropdown-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const sheet = btn.dataset.sheet;
+    let tsv = '';
+
+    if (sheet === 'binSizes') {
+      const headers = ['Size', 'Width_in', 'Height_in', 'Depth_in', 'Color', 'Label'];
+      tsv = headers.join('\t') + '\n';
+      state.binSizes.forEach(row => {
+        tsv += headers.map(h => row[h] ?? '').join('\t') + '\n';
+      });
+    } else if (sheet === 'rackConfig') {
+      const headers = ['Rack', 'Shelf', 'Height'];
+      tsv = headers.join('\t') + '\n';
+      state.rackConfig.forEach(row => {
+        tsv += headers.map(h => row[h] ?? '').join('\t') + '\n';
+      });
+    } else if (sheet === 'inventory') {
+      const headers = ['Rack', 'Shelf', 'Position', 'Stack', 'Bin_Size', 'Part_Number', 'Description', 'Qty'];
+      tsv = headers.join('\t') + '\n';
+      state.inventory.forEach(row => {
+        tsv += headers.map(h => row[h] ?? '').join('\t') + '\n';
+      });
+    }
+
+    navigator.clipboard.writeText(tsv).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => {
+        if (sheet === 'binSizes') btn.textContent = 'Copy Bin Sizes';
+        else if (sheet === 'rackConfig') btn.textContent = 'Copy Rack Config';
+        else btn.textContent = 'Copy Inventory';
+      }, 1500);
+    });
+
+    document.getElementById('exportMenu').classList.remove('open');
+  });
+});
+
+// Print
+document.getElementById('btnPrint').addEventListener('click', () => window.print());
+
+// ============================================================
+// INIT
+// ============================================================
+render();
+</script>
+</body>
+</html>
